@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>房屋稅 2.0 智能健檢系統</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --primary-blue: #007aff;
+            --light-blue: #e3f2fd;
+            --success-green: #34c759;
+            --bg-gray: #f2f2f7;
+            --text-main: #1c1c1e;
+            --card-shadow: 0 8px 30px rgba(0,0,0,0.08);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            :root { --reduce-motion: 1; }
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-main);
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+            margin: 20px;
+            position: relative;
+        }
+
+        .map-section {
+            height: 160px;
+            background: linear-gradient(180deg, #aed9ff 0%, #e3f2fd 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 20px;
+            opacity: 0.85;
+            filter: blur(0.2px);
+            transform: translate3d(0,0,0);
+        }
+
+        /* cloud animation - use transform for better performance */
+        @keyframes cloudFlow {
+            from { transform: translate3d(120%, 0, 0); }
+            to { transform: translate3d(-40%, 0, 0); }
+        }
+
+        .path-svg {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            height: 80px;
+            pointer-events: none;
+        }
+
+        .character {
+            position: absolute;
+            font-size: 32px;
+            bottom: 40px;
+            left: 10%;
+            transition: left 0.8s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.1));
+            z-index: 10;
+        }
+
+        .content-padding {
+            padding: 24px;
+        }
+
+        .header-info {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .header-info h1 {
+            font-size: 1.4rem;
+            margin: 0;
+            color: var(--primary-blue);
+        }
+
+        .progress-wrapper {
+            background: #eee;
+            height: 8px;
+            border-radius: 4px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        .progress-inner {
+            background: var(--primary-blue);
+            width: 10%;
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+
+        .question-card {
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 500;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            color: #3a3a3c;
+            padding: 0 8px;
+            white-space: pre-wrap;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .btn {
+            border: none;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 64px;
+        }
+
+        .btn-yes { background: #e1f5fe; color: #01579b; border: 2px solid #b3e5fc; }
+        .btn-no { background: #fff5f5; color: #c0392b; border: 2px solid #fadbd8; }
+
+        .btn:active { transform: scale(0.98); }
+        .btn:hover { filter: brightness(0.95); }
+
+        .result-area {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .result-tag {
+            background: var(--success-green);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+
+        .result-text {
+            font-size: 1.1rem;
+            line-height: 1.7;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 16px;
+            border-left: 5px solid var(--success-green);
+        }
+
+        .link-container {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .link-item {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 12px 16px;
+            border-radius: 12px;
+            text-decoration: none;
+            color: var(--primary-blue);
+            font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .restart-btn {
+            width: 100%;
+            margin-top: 20px;
+            background: #8e8e93;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* responsive */
+        @media (max-width: 420px) {
+            .app-container { border-radius: 16px; }
+            .character { font-size: 28px; bottom: 36px; }
+            .header-info h1 { font-size: 1.2rem; }
+        }
+
+        /* respect reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            .cloud { animation: none !important; transition: none !important; }
+            .character { transition: none !important; }
+            .progress-inner { transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container" role="main" aria-labelledby="appTitle">
+    <div class="map-section" aria-hidden="false">
+        <!-- clouds with different sizes/positions/durations -->
+        <div class="cloud" style="width: 60px; height: 26px; top: 20px; left: -10%; animation: cloudFlow 26s linear infinite; animation-delay: 0s; border-radius:16px;"></div>
+        <div class="cloud" style="width: 46px; height: 20px; top: 50px; left: 10%; animation: cloudFlow 20s linear infinite; animation-delay: -6s; border-radius:14px;"></div>
+        <div class="cloud" style="width: 72px; height: 30px; top: 35px; left: 40%; animation: cloudFlow 30s linear infinite; animation-delay: -3s; border-radius:18px;"></div>
+
+        <svg class="path-svg" aria-hidden="true" focusable="false" viewBox="0 0 600 80" preserveAspectRatio="none">
+            <path d="M -50 60 Q 150 20 250 60 T 650 60" stroke="white" stroke-width="4" fill="transparent" stroke-dasharray="8 8"/>
+        </svg>
+
+        <div id="char" class="character" aria-hidden="true">🏠</div>
+    </div>
+
+    <div class="content-padding">
+        <div class="header-info">
+            <h1 id="appTitle">房屋稅 2.0 健檢系統</h1>
+            <div class="progress-wrapper" aria-hidden="false" aria-label="進度">
+                <div id="progressBar" class="progress-inner" style="width:10%"></div>
+            </div>
+        </div>
+
+        <div id="quiz-ui">
+            <div id="questionText" class="question-card" aria-live="polite" role="status">
+                正在準備您的健檢題目...
+            </div>
+            <div id="questionLinks" style="margin-bottom: 15px;"></div>
+            <div class="button-group">
+                <button type="button" class="btn btn-yes" onclick="handleAnswer(true)" aria-label="符合 / 是 (按 Y 或 →)">
+                    <span style="font-size: 2rem;">⭕</span>
+                    <span>符合 / 是</span>
+                </button>
+                <button type="button" class="btn btn-no" onclick="handleAnswer(false)" aria-label="不符合 / 否 (按 N 或 ←)">
+                    <span style="font-size: 2rem;">❌</span>
+                    <span>不符合 / 否</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="result-ui" class="result-area" aria-hidden="true">
+            <div class="result-tag">分析結果</div>
+            <div id="resultText" class="result-text" tabindex="-1"></div>
+            <div id="resultLinks" class="link-container"></div>
+            <button class="restart-btn" type="button" onclick="resetGame()">🔄 重新檢測</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 範例簡化 decision nodes（將你原始邏輯放在 nodes 裡）
+    const nodes = {
+        Q1: { text: "您的房屋目前閒置 (未使用)?\n(或是剛興建完成待銷售)", yes: "Q1_1", no: "Q2_1", step: 1 },
+        Q1_1: { text: "您的建物用途為住家用(集合住宅)?\n(參閱權狀或使照)", yes: "Q1_2", no: "R_NonRes", step: 2 },
+        Q1_2: { text: "房屋所有人為自然人?\n(選否：公司、協會等)", yes: "Q1_3", no: "Q1_6", step: 3 },
+        Q1_3: { text: "您的房屋為繼承取得?", yes: "Q1_4", no: "Q1_5", step: 4 },
+        Q2_1: { text: "您的房屋實際使用情形為住家用?", yes: "Q2_3", no: "Q2_2", step: 2 },
+        // TODO: 請將你的完整 decision tree 放回 nodes，以下為示範結果節點
+        R_Self: { result: "您應該符合：自住用稅率 1.2%", links: ['前往申請-線上申辦','瞭解更多'] },
+        R_NonRes: { result: "您應該符合：非住家非營業用稅率 2%", links: ['前往申請-線上申辦'] }
+    };
+
+    const getSafeNode = (key) => nodes[key] || { result: "分析完成，請洽詢稅捐處。", links: ['瞭解更多'] };
+
+    let currentKey = 'Q1';
+
+    const externalLinks = {
+        '前往申請-線上申辦': 'https://einvdonate.tax.ntpc.gov.tw:8444/houCase/ApplyForm?CaseType=3',
+        '瞭解更多': 'https://www.tax.ntpc.gov.tw/'
+    };
+
+    // helper: clamp a number between min and max
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+
+    function updateUI() {
+        const node = getSafeNode(currentKey);
+        const char = document.getElementById('char');
+        const quizUI = document.getElementById('quiz-ui');
+        const resultUI = document.getElementById('result-ui');
+
+        if (node.result) {
+            // 顯示結果
+            quizUI.style.display = 'none';
+            resultUI.style.display = 'block';
+            resultUI.setAttribute('aria-hidden', 'false');
+            document.getElementById('resultText').innerText = node.result;
+            // focus for screen readers
+            document.getElementById('resultText').focus();
+
+            document.getElementById('progressBar').style.width = '100%';
+            // character to finish
+            char.style.left = '85%';
+            char.innerText = '🏁';
+
+            const linkArea = document.getElementById('resultLinks');
+            linkArea.innerHTML = '';
+            (node.links || []).forEach(l => {
+                const href = externalLinks[l] || externalLinks['瞭解更多'] || '#';
+                const a = document.createElement('a');
+                a.className = 'link-item';
+                a.href = href;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.innerText = l;
+                linkArea.appendChild(a);
+            });
+        } else {
+            // 顯示題目
+            quizUI.style.display = 'block';
+            resultUI.style.display = 'none';
+            resultUI.setAttribute('aria-hidden', 'true');
+
+            const qEl = document.getElementById('questionText');
+            qEl.innerText = node.text || '—';
+            const progress = clamp(((node.step || 1) * 20), 0, 100);
+            document.getElementById('progressBar').style.width = progress + '%';
+
+            // char position (映射 progress 到 left%)
+            let leftPercent = 10 + progress * 0.7;
+            leftPercent = clamp(leftPercent, 6, 85);
+            char.style.left = leftPercent + '%';
+            char.innerText = '🏠';
+        }
+    }
+
+    function handleAnswer(isYes) {
+        const node = getSafeNode(currentKey);
+        // safe navigation: 如果分支不存在，直接結束並顯示預設結果
+        const nextKey = isYes ? node.yes : node.no;
+        if (!nextKey) {
+            // attempt to find nearest result or fallback
+            currentKey = Object.keys(nodes).find(k => k.startsWith('R_')) || 'R_NonRes';
+        } else {
+            currentKey = nextKey;
+        }
+        updateUI();
+    }
+
+    function resetGame() {
+        currentKey = 'Q1';
+        document.getElementById('quiz-ui').style.display = 'block';
+        document.getElementById('result-ui').style.display = 'none';
+        updateUI();
+        // focus the question for screen readers
+        document.getElementById('questionText').focus();
+    }
+
+    // keyboard shortcuts: Y / N / ArrowRight / ArrowLeft
+    document.addEventListener('keydown', (ev) => {
+        // avoid capturing when user types in inputs (if added later)
+        if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+        if (ev.key === 'y' || ev.key === 'Y' || ev.key === 'ArrowRight') {
+            handleAnswer(true);
+        } else if (ev.key === 'n' || ev.key === 'N' || ev.key === 'ArrowLeft') {
+            handleAnswer(false);
+        } else if (ev.key === 'r' || ev.key === 'R') {
+            // r = restart
+            resetGame();
+        }
+    });
+
+    // 初始化 UI
+    updateUI();
+</script>
+</body>
+</html>
